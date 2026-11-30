@@ -106,9 +106,12 @@ test_guard_allows_ordinary_and_observe_only_tools() {
   done
   # Observing or stopping work that already exists is not creating unaccounted
   # work, and blocking it would strand a runaway task with no way to end it.
-  for tool in TaskOutput TaskStop TaskGet TaskList CronList BashOutput KillShell read_agent list_agents; do
+  for tool in TaskOutput TaskStop TaskGet TaskList CronList BashOutput KillShell read_agent list_agents stop_agent; do
     expect_allow "observe-or-stop tool" "$tool"
   done
+  expect_allow "Copilot turn-completion tool" task_complete
+  expect_deny "turn-completion near miss" task_complete_agent
+  expect_deny "turn-completion near miss" remote_task_complete
   pass "the guard leaves ordinary tools and observe-or-stop operations alone"
 }
 

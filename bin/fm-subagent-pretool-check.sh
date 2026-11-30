@@ -68,7 +68,7 @@ DELEGATION_STEMS='agent subagent task workflow cron schedul worktree delegate sp
 # reason a runaway task cannot be stopped.
 # Copilot names an MCP tool `<server>-<tool>`; the one read-only GitHub MCP tool whose name matches a stem is listed by
 # its full normalized name, so a write or dispatching tool of that server is classified like any other.
-OBSERVE_ONLY_TOOLS='taskoutput taskstop taskget tasklist cronlist bashoutput killshell managesubagents managetask readagent listagents githubmcpservergetcopilottaskstatus'
+OBSERVE_ONLY_TOOLS='taskoutput taskstop taskget tasklist cronlist bashoutput killshell managesubagents managetask readagent listagents stopagent githubmcpservergetcopilottaskstatus'
 
 # Exact lowercase tool names that match a stem above but create no RUNNABLE
 # work. These write only the harness's session-local todo list, which has no
@@ -82,6 +82,12 @@ OBSERVE_ONLY_TOOLS='taskoutput taskstop taskget tasklist cronlist bashoutput kil
 # contract untrue. Both lists are exact-name, never substring, so neither can
 # widen by accident.
 PLAN_ONLY_TOOLS='taskcreate taskupdate'
+
+# Exact lowercase tool names that match a stem above but only signal turn
+# completion in the current session (Copilot CLI's autopilot `task_complete`).
+# They spawn no agent, allocate no worktree, and register no schedule; denying
+# them traps a Copilot primary in an infinite completion-reminder loop.
+TURN_CONTROL_TOOLS='taskcomplete'
 
 TOOL=""
 TOOL_SET=0
@@ -168,7 +174,7 @@ case "$TOOL" in
   mcp__*) exit 0 ;;
 esac
 
-for allowed in $OBSERVE_ONLY_TOOLS $PLAN_ONLY_TOOLS; do
+for allowed in $OBSERVE_ONLY_TOOLS $PLAN_ONLY_TOOLS $TURN_CONTROL_TOOLS; do
   [ "$NORMALIZED" != "$allowed" ] || exit 0
 done
 

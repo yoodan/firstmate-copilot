@@ -281,6 +281,8 @@ test_pretool_allows_ordinary_calls() {
            "$(tool_payload view '{"path":"/work/p/AGENTS.md"}')" \
            "$(tool_payload read_agent '{"agent_id":"a1"}')" \
            "$(tool_payload list_agents '{}')" \
+           "$(tool_payload stop_agent '{"agent_id":"a1"}')" \
+           "$(tool_payload task_complete '{"summary":"done"}')" \
            "$(tool_payload bash '{}')"; do
     out=$(run_registered "$dir" preToolUse "$p")
     [ -z "$out" ] || fail "an ordinary call was denied: $p -> $out"
