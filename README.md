@@ -2,16 +2,6 @@
 
 A fork of [kunchenguid/firstmate](https://github.com/kunchenguid/firstmate) with **GitHub Copilot CLI (`copilot`)** support ready to run out of the box on macOS and Linux.
 
-## What Is Different from Upstream
-
-This fork merges the GitHub Copilot CLI harness adapter from upstream [PR #8588](https://github.com/kunchenguid/firstmate/pull/8588) onto `main` and adds fixes for open review items and real-world macOS usage:
-
-- **Full GitHub Copilot CLI adapter**: Supports Copilot as a primary Firstmate session, crewmate/scout worker, and persistent secondmate on `tmux` and classic `herdr` (0.9.x), with tracked primary hooks (`.github/hooks/firstmate-primary.json`), per-task worker plugins (`bin/fm-copilot-plugin.sh`), and background typed-wake supervision (`bin/fm-copilot-wake.sh`).
-- **No copied login secrets**: Per-task `state/<id>.copilot-home/config.json` carries only non-secret account identity pointers (`loggedInUsers`, `lastLoggedInUser`) so OS keyring login (macOS Keychain / Linux libsecret) works without copying `authTokens` or `copilotTokens` to disk. Keyring-less hosts can pass `COPILOT_GITHUB_TOKEN` or `GH_TOKEN` in the environment.
-- **Fleet-safe tmux naming and `FM_HOME` isolation**: `bin/fm-copilot-primary.sh` scopes tmux session names to both checkout root and effective `FM_HOME`, pins `FM_HOME` into tmux sessions, and prevents stale inherited `FM_HOME` values from redirecting launches or hooks to another fleet.
-- **Hardened composer draft protection**: Copilot composer parsing (`bin/fm-composer-lib.sh`) normalizes Unicode whitespace, checks rule widths and tmux cursor alignment, and preserves block-box characters so wakes do not submit into existing drafts.
-- **macOS & npm-installed Copilot CLI 1.0.117 support**: Recognizes npm-installed Copilot (`node .../bin/copilot`, `@github/copilot/*`) in process liveness, harness detection, session lock ancestry, and wake monitoring; allows Copilot's built-in `task_complete` and `stop_agent` tools in the delegation guard; fixes macOS Bash 3.2 and BSD test portability; and verifies Copilot CLI `1.0.105`–`1.0.117`.
-
 ## First-Time Setup & Usage
 
 Firstmate has no separate app install — the cloned repository is the distro.
