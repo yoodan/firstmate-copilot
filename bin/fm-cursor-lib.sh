@@ -291,3 +291,65 @@ fm_cursor_process_matches() {  # <comm> <args> [argv0]
   return 1
 }
 
+# Lives here (fm-harness.sh is a script, not sourceable) so bin/fm-hook-host-lib.sh,
+# bin/fm-session-lock-lib.sh, bin/fm-agent-process-lib.sh, and fm-harness.sh share
+# one Copilot process identity.
+# True when path $1 is Copilot's own executable or npm package script
+# (`.../copilot` or `.../@github/copilot/...`), never a flag or lookalike such
+# as `copilot-language-server`.
+fm_copilot_path_is_copilot() {  # <path>
+  local path=${1:-}
+  [ -n "$path" ] || return 1
+  case "$path" in -*) return 1 ;; esac
+  case "${path##*/}" in copilot) return 0 ;; esac
+  case "$path" in */@github/copilot/*) return 0 ;; esac
+  return 1
+}
+
+# True when the process is GitHub Copilot CLI: either a native binary whose
+# argv[0] is `copilot` (kernel name `MainThread` on Linux), or a Node.js
+# interpreter (`node`) whose first non-flag script argument is Copilot's own
+# launcher/package path (the official npm install shape). Linux /proc cmdline
+# preserves spaces; the ps fallback reads whitespace-separated tokens and never
+# matches a later argument.
+fm_copilot_args_are_copilot() {  # <args> [pid]
+  local args=${1:-} pid=${2:-} token argv0='' rest index=0
+  if [ -n "$pid" ] && [ -r "/proc/$pid/cmdline" ]; then
+    while IFS= read -r -d '' token; do
+      if [ "$index" -eq 0 ]; then
+        argv0=$token
+        fm_copilot_path_is_copilot "$argv0" && return 0
+        case "${argv0##*/}" in
+          node|node-*|node[0-9]*|MainThread) ;;
+          *) return 1 ;;
+        esac
+      else
+        case "$token" in
+          -*) ;;
+          *) fm_copilot_path_is_copilot "$token" && return 0; return 1 ;;
+        esac
+      fi
+      index=$((index + 1))
+    done < "/proc/$pid/cmdline"
+    return 1
+  fi
+  [ -n "$args" ] || return 1
+  args=${args#"${args%%[![:space:]]*}"}
+  argv0=${args%%[[:space:]]*}
+  fm_copilot_path_is_copilot "$argv0" && return 0
+  case "${argv0##*/}" in
+    node|node-*|node[0-9]*|MainThread) ;;
+    *) return 1 ;;
+  esac
+  rest=${args#"$argv0"}
+  while [ -n "$rest" ]; do
+    rest=${rest#"${rest%%[![:space:]]*}"}
+    [ -n "$rest" ] || break
+    token=${rest%%[[:space:]]*}
+    rest=${rest#"$token"}
+    case "$token" in -*) continue ;; esac
+    fm_copilot_path_is_copilot "$token" && return 0
+    return 1
+  done
+  return 1
+}

@@ -102,6 +102,14 @@ tests/fm-contributions.test.sh	216665
 tests/fm-control-herdr-smoke.test.sh	14926
 tests/fm-control-relaunch.test.sh	238861
 tests/fm-control.test.sh	91785
+tests/fm-copilot-claude-standdown.test.sh	3000
+tests/fm-copilot-harness.test.sh	15000
+tests/fm-copilot-primary-live-e2e.test.sh	69
+tests/fm-copilot-primary.test.sh	13000
+tests/fm-copilot-signals-live-e2e.test.sh	69
+tests/fm-copilot-wake-herdr.test.sh	40000
+tests/fm-copilot-wake-restart.test.sh	28000
+tests/fm-copilot-wake.test.sh	52000
 tests/fm-cortex-harness.test.sh	9508
 tests/fm-cortex-signals-live-e2e.test.sh	191
 tests/fm-crew-state.test.sh	129468
@@ -256,6 +264,7 @@ tests/fm-secondmate-safety.test.sh	100010
 tests/fm-secondmate-sync.test.sh	61526
 tests/fm-self-repo-role.test.sh	7921
 tests/fm-send-agy-confirm.test.sh	6328
+tests/fm-send-copilot-confirm.test.sh	1000
 tests/fm-send-inbox-doorbell-live-e2e.test.sh	191
 tests/fm-send-inbox.test.sh	53187
 tests/fm-send-kiro-confirm.test.sh	1382

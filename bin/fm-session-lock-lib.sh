@@ -33,7 +33,10 @@ unset _FM_SESSION_LOCK_LIB_DIR
 # agy are anchored exactly like pi: their process names are the bare words `omp`
 # (verified, omp 18.1.11) and `agy`, and a substring match would claim ompd or
 # comp. omp's own daemon workers share that name and are excluded by
-# fm_omp_daemon_worker below.
+# fm_omp_daemon_worker below. copilot is anchored too: on Linux its process
+# name is the thread name `MainThread`, so its argv[0] reaches the
+# exact-component match below (verified, copilot 1.0.105), and a substring
+# would claim copilot-language-server.
 FM_HARNESS_RE='claude|codex|opencode|grok|kimi|^pi$|^pi-signed$|^omp$|^agy$'
 
 # True when full argument string $1 is one of omp's daemon worker processes
@@ -65,7 +68,7 @@ fm_omp_daemon_worker() {  # <args>
 # FM_HARNESS_RE. Used only for the stricter path evidence below, where the
 # loose regex would also match ordinary firstmate paths such as
 # bin/fm-claude-stop-autoarm.sh.
-FM_HARNESS_NAMES=(claude codex opencode grok kimi pi-signed pi omp agy)
+FM_HARNESS_NAMES=(claude codex opencode grok kimi pi-signed pi omp agy copilot)
 
 # Print the exact harness name carried by executable path $1 - its own basename
 # or any directory component - or return 1.
@@ -168,6 +171,7 @@ fm_harness_process_matches() {  # <comm> <args>
   # fleet lock as read-only and the park can never arm.
   fm_cursor_process_matches "$comm" "$args" "$argv0" && return 0
   fm_omp_process_matches "$comm" "$args" && return 0
+  fm_copilot_args_are_copilot "$args" && return 0
   return 1
 }
 

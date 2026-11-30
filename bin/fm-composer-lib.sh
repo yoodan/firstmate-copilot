@@ -566,6 +566,7 @@ FM_DELIVERY_POLYTOKEN_BUSY_REGEX_DEFAULT='^[[:space:]]*Running for [0-9]+([.][0-
 # the footer row (`›` glyph first), so prose that merely names the phrase, such
 # as a grep of these docs in another harness's pane, is never read as busy.
 FM_DELIVERY_KIRO_BUSY_REGEX_DEFAULT='^[[:space:]]*›[[:space:]]+Kiro is working'
+FM_DELIVERY_COPILOT_BUSY_REGEX_DEFAULT='esc esc interrupt|esc again to interrupt|Working[[:space:]]+·'
 FM_DELIVERY_KIMI_BUSY_REGEX_DEFAULT='^[[:space:]]*(🌑|🌒|🌓|🌔|🌕|🌖|🌗|🌘)[[:space:]]+·[[:space:]]+'
 
 fm_busy_lines_match() {  # [harness]
@@ -590,6 +591,7 @@ fm_busy_lines_match() {  # [harness]
       kiro) regex=$FM_DELIVERY_KIRO_BUSY_REGEX_DEFAULT ;;
       kimi) regex=$FM_DELIVERY_KIMI_BUSY_REGEX_DEFAULT ;;
       cursor) regex=$FM_DELIVERY_CURSOR_BUSY_REGEX_DEFAULT ;;
+      copilot) regex=$FM_DELIVERY_COPILOT_BUSY_REGEX_DEFAULT ;;
       '') regex=$FM_DELIVERY_BUSY_REGEX_DEFAULT ;;
       *)
         # A supplied harness must never borrow another harness's signature.
@@ -2157,6 +2159,11 @@ fm_composer_extract_selected_content() {  # <caps> <screen>
 $caps
 EOF
   plain=$(printf '%s\n' "$screen" | fm_composer_strip_ansi)
+  if [ "${FM_COMPOSER_HARNESS:-}" = copilot ]; then
+    fm_composer_normalize_spaces_var plain
+    _fm_composer_copilot_extract "$plain"
+    return $?
+  fi
   _fm_composer_scan_screen "$plain" '' 1
   _fm_composer_select_cursorless "$plain" "$screen" "$styled" || return 1
   row=$FM_COMPOSER_SELECTED_FIRST
@@ -2328,6 +2335,98 @@ _fm_composer_hermes_state() {  # <screen> <styled>
     }'
 }
 
+# Extract typed composer content for Copilot's rule-box or block-box shape so
+# fm_task_inbox_composer_holds can verify an unsent doorbell on both tmux and Herdr.
+_fm_composer_copilot_extract() {  # <plain-screen>
+  printf '%s\n' "$1" | awk '
+    { rows[NR]=$0 }
+    END {
+      last=NR; while (last>0 && rows[last] ~ /^[[:space:]]*$/) last--
+      bottom=0; block=0
+      for (i=last; i>0 && i>last-2; i--) {
+        if (rows[i] ~ /^[[:space:]]*╹(▀)(▀)(▀)(▀)(▀)(▀)(▀)(▀)(▀)(▀)+[[:space:]]*$/) { bottom=i; block=1; break }
+        if (rows[i] ~ /^[[:space:]]*(─)(─)(─)(─)(─)(─)(─)(─)(─)(─)+[[:space:]]*$/) { bottom=i; break }
+      }
+      if (!bottom) exit 1
+      bline=rows[bottom]; gsub(/^[[:space:]]+|[[:space:]]+$/, "", bline)
+      top=0
+      for (i=bottom-1; i>0 && i>bottom-12; i--) {
+        if (block && rows[i] ~ /^[[:space:]]*╻(▄)(▄)(▄)(▄)(▄)(▄)(▄)(▄)(▄)(▄)+[[:space:]]*$/) { top=i; break }
+        if (!block && rows[i] ~ /^[[:space:]]*(─)(─)(─)(─)(─)(─)(─)(─)(─)(─)+[[:space:]]*$/) {
+          tline=rows[i]; gsub(/^[[:space:]]+|[[:space:]]+$/, "", tline)
+          if (length(tline) == length(bline)) { top=i; break }
+        }
+      }
+      if (!top || bottom - top < 2) exit 1
+      out=""
+      for (i=top+1; i<bottom; i++) {
+        line=rows[i]
+        if (block) {
+          if (line !~ /^┃/) exit 1
+          sub(/^┃/, "", line)
+        } else if (i == top+1) {
+          if (line !~ /^[[:space:]]*❯/) exit 1
+          sub(/^[[:space:]]*❯[[:space:]]*/, "", line)
+        }
+        gsub(/^[[:space:]]+|[[:space:]]+$/, "", line)
+        if (line != "") out = (out == "" ? line : out " " line)
+      }
+      printf "%s", out
+    }'
+}
+
+# GitHub Copilot CLI draws its composer one of two ways, both read only when the
+# caller names the recorded harness copilot (FM_COMPOSER_HARNESS), because
+# neither shape is proof of this agent anywhere else (verified, copilot 1.0.105):
+#   rule box   a `❯` row between two full-width `─` rules of matching width
+#              (a plain pty / tmux)
+#   block box  `╻▄▄▄…` above, `┃`-led input rows, `╹▀▀▀…` below (a real Herdr
+#              pane): an empty composer is a bare `┃`, a draft is `┃ text`
+# Both keep their shape while a turn runs and have one footer row below. More
+# than one input row is a multi-line draft; anything that does not end in the
+# box plus at most one footer row (a picker, a dialog) is unknown. When a tmux
+# cursor row is supplied, an empty single-row composer must also hold the cursor
+# so an unrelated box above a dialog or draft cannot read empty. Repeated
+# multibyte glyphs are written as repeated groups so a byte-based awk matches.
+_fm_composer_copilot_state() {  # <plain-screen> [cursor-row]
+  printf '%s\n' "$1" | awk -v cy="${2:-}" '
+    { rows[NR]=$0 }
+    END {
+      last=NR; while (last>0 && rows[last] ~ /^[[:space:]]*$/) last--
+      bottom=0; block=0
+      for (i=last; i>0 && i>last-2; i--) {
+        if (rows[i] ~ /^[[:space:]]*╹(▀)(▀)(▀)(▀)(▀)(▀)(▀)(▀)(▀)(▀)+[[:space:]]*$/) { bottom=i; block=1; break }
+        if (rows[i] ~ /^[[:space:]]*(─)(─)(─)(─)(─)(─)(─)(─)(─)(─)+[[:space:]]*$/) { bottom=i; break }
+      }
+      if (!bottom) { print "unknown"; exit }
+      bline=rows[bottom]; gsub(/^[[:space:]]+|[[:space:]]+$/, "", bline)
+      top=0
+      for (i=bottom-1; i>0 && i>bottom-12; i--) {
+        if (block && rows[i] ~ /^[[:space:]]*╻(▄)(▄)(▄)(▄)(▄)(▄)(▄)(▄)(▄)(▄)+[[:space:]]*$/) { top=i; break }
+        if (!block && rows[i] ~ /^[[:space:]]*(─)(─)(─)(─)(─)(─)(─)(─)(─)(─)+[[:space:]]*$/) {
+          tline=rows[i]; gsub(/^[[:space:]]+|[[:space:]]+$/, "", tline)
+          if (length(tline) == length(bline)) { top=i; break }
+        }
+      }
+      if (!top || bottom - top < 2) { print "unknown"; exit }
+      if (block) {
+        for (i=top+1; i<bottom; i++) if (rows[i] !~ /^┃/) { print "unknown"; exit }
+        if (bottom-top > 2) { print "pending"; exit }
+        text=rows[top+1]; sub(/^┃/, "", text)
+      } else {
+        if (rows[top+1] !~ /^[[:space:]]*❯/) { print "unknown"; exit }
+        if (bottom-top > 2) { print "pending"; exit }
+        text=rows[top+1]; sub(/^[[:space:]]*❯[[:space:]]*/, "", text)
+      }
+      if (text ~ /^[[:space:]]*$/) {
+        if (cy != "" && (cy + 0) != top) { print "unknown"; exit }
+        print "empty"
+      } else {
+        print "pending"
+      }
+    }'
+}
+
 fm_composer_classify_screen() {  # <caps> <screen> [cursor_row] [identity]
   local caps=$1 screen=$2 cy=${3:-} identity=${4:-}
   local styled=0 cursor=0 has_identity=0 cortex_proven=0 cortex_ask=0 kv plain
@@ -2364,6 +2463,11 @@ EOF
     return
   fi
   plain=$(printf '%s\n' "$screen" | fm_composer_strip_ansi)
+  if [ "${FM_COMPOSER_HARNESS:-}" = copilot ]; then
+    fm_composer_normalize_spaces_var plain
+    _fm_composer_copilot_state "$plain" "$cy"
+    return
+  fi
   _fm_composer_scan_screen "$plain" "$cy" '' "$cortex_proven"
   # The lazy Cortex identity pass: only a caller that asked for it
   # (cortex=ask), has not yet supplied an identity, and sees a titled rounded

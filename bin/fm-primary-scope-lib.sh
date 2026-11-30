@@ -40,3 +40,26 @@ fm_primary_scope_matches() {
   local root=$1 state=$2
   fm_primary_root_matches "$root" && [ -d "$state" ]
 }
+
+# Print the effective FM_HOME for a primary script or hook running from checkout
+# root $1. Honors an explicit FM_HOME pointing to the same checkout or to a
+# data-only home directory, but ignores a stale inherited FM_HOME that points to
+# a different full Firstmate checkout (one carrying its own AGENTS.md and
+# bin/fm-session-start.sh) so launches and hooks cannot silently target another
+# fleet.
+fm_primary_effective_home() {  # <root> [candidate-home]
+  local root=$1 cand=${2:-${FM_HOME:-}} root_real cand_real
+  root_real=$(CDPATH='' cd -- "$root" 2>/dev/null && pwd -P) || root_real=$root
+  if [ -z "$cand" ]; then
+    printf '%s\n' "$root_real"
+    return 0
+  fi
+  cand_real=$(CDPATH='' cd -- "$cand" 2>/dev/null && pwd -P) || cand_real=$cand
+  if [ "$cand_real" != "$root_real" ] \
+     && [ -f "$cand_real/AGENTS.md" ] \
+     && [ -f "$cand_real/bin/fm-session-start.sh" ]; then
+    printf '%s\n' "$root_real"
+    return 0
+  fi
+  printf '%s\n' "$cand_real"
+}
